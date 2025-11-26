@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Security Alert</title>
+<style>
+  :root{ --bg:#06070a; --accent:#39ff14; --muted:#9fb7a8; --card: rgba(255,255,255,0.03); }
+  html,body{height:100%; margin:0; font-family: "Segoe UI", Roboto, system-ui, Arial;}
+  body{ background: radial-gradient(ellipse at center, rgba(12,12,14,1) 0%, rgba(2,2,6,1) 60%); color: #dbeadf; overflow:hidden; }
+  canvas#matrix { position:fixed; inset:0; width:100%; height:100%; z-index:0; opacity:0.15; }
+  .screen { position:relative; z-index:2; display:flex; align-items:center; justify-content:center; height:100vh; padding:20px; box-sizing:border-box; }
+  .panel { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:12px; padding:22px; width:920px; max-width:96%; box-shadow: 0 10px 30px rgba(2,6,10,0.7); border: 1px solid rgba(255,255,255,0.03); }
+  .header { display:flex; align-items:center; gap:14px; }
+  .logo { width:56px; height:56px; border-radius:8px; background:linear-gradient(90deg,#19222a,#13202a); display:flex; align-items:center; justify-content:center; color:var(--accent); font-weight:800; font-family:monospace; box-shadow: 0 6px 20px rgba(2,8,10,0.6); }
+  h1 { margin:0; font-size:20px; color:#fff; letter-spacing:0.3px; }
+  p.sub { margin:6px 0 18px 0; color:var(--muted); font-size:13px; }
+  .main { display:grid; grid-template-columns: 1fr 340px; gap:18px; }
+  .left { background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005)); border-radius:10px; padding:14px; min-height:300px; }
+  .console { background:#020405; border-radius:8px; padding:12px; height:220px; overflow:auto; font-family: monospace; font-size:13px; color:#9efc9e; box-shadow: inset 0 2px 8px rgba(0,0,0,0.6); }
+  .line { white-space:pre-wrap; margin:0 0 6px 0; }
+  .progressWrap { margin-top:12px; }
+  .pb { height:14px; background:rgba(255,255,255,0.03); border-radius:8px; overflow:hidden; }
+  .bar { height:100%; width:0%; background: linear-gradient(90deg,#39ff14,#a7ffd0); transition: width 260ms linear; }
+  .right { background:var(--card); border-radius:10px; padding:14px; min-height:300px; display:flex; flex-direction:column; gap:10px; }
+  .stat { display:flex; justify-content:space-between; align-items:center; font-weight:700; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.01); color:#e6f8e6; font-family:monospace; }
+  .small { font-size:12px; color:var(--muted); font-weight:600; }
+  .controls { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  button { cursor:pointer; border:0; padding:10px 12px; border-radius:8px; font-weight:700; }
+  .btn-stop { background:#2b2b2b; color:#fff; }
+  .btn-reveal { background:#39ff14; color:#05110a; }
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background: rgba(2,6,10,0.75); z-index:10; opacity:0; pointer-events:none; transition:opacity .3s; }
+  .overlay.show { opacity:1; pointer-events:all; }
+  .revealCard { background: linear-gradient(180deg, #ffffff, #f2fff2); color:#04120a; padding:26px; border-radius:12px; width:90%; max-width:520px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,0.5); }
+  .revealCard h2 { margin:0 0 8px 0; font-size:22px; }
+  .revealCard p { margin:0 0 14px 0; color:#243224; }
+  @media (max-width:880px){ .main { grid-template-columns: 1fr; } .right { order:2; } .left { order:1; } }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="screen">
+  <div class="panel" role="main" aria-live="polite">
+    <div class="header">
+      <div class="logo">SYS</div>
+      <div>
+        <h1>Security Monitor — Unusual Activity Detected</h1>
+        <div class="sub">Realtime scan of active connections & system integrity</div>
+      </div>
+    </div>
+    <div class="main" aria-hidden="false">
+      <div class="left">
+        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+          <div style="font-weight:700">Active processes & connections</div>
+          <div class="small">Session ID: <span id="sid">---</span></div>
+        </div>
+        <div class="console" id="console" aria-live="polite" tabindex="0">
+          <div class="line">Initializing kernel monitor...</div>
+          <div class="line">Loading signature database v3.14...</div>
+        </div>
+        <div class="progressWrap">
+          <div class="small">Threat Analysis</div>
+          <div class="pb" aria-hidden><div class="bar" id="bar"></div></div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="stat"><div>Intrusions detected</div><div id="intrusions">0</div></div>
+        <div class="stat"><div>Remote connections</div><div id="connections">0</div></div>
+        <div class="stat"><div>Potential breach level</div><div id="level">LOW</div></div>
+        <div style="margin-top:6px" class="small">Tip: This is a harmless visual prank. Nothing is being accessed.</div>
+        <div class="controls" role="toolbar">
+          <button class="btn-stop" id="btnStop">Stop Scan</button>
+          <button class="btn-reveal" id="btnReveal">Reveal Prank</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="revealCard" role="dialog" aria-modal="true" aria-labelledby="revealTitle">
+    <h2 id="revealTitle">😂 Gotcha — Prank!</h2>
+    <p>This was just a harmless animation made for fun. Nothing on your phone was accessed.</p>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
+      <button onclick="closeOverlay()" style="padding:10px 14px;border-radius:8px;border:0;background:#2b2b2b;color:#fff;font-weight:700">Close</button>
+      <button onclick="shareReveal()" style="padding:10px 14px;border-radius:8px;border:0;background:#39ff14;color:#04110a;font-weight:800">Share a Sorry GIF</button>
+    </div>
+  </div>
+</div>
+<script>
+/* MATRIX BACKGROUND */
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = innerWidth;
+let h = canvas.height = innerHeight;
+const cols = Math.floor(w / 16) + 1;
+const ypos = new Array(cols).fill(0);
+function matrixFrame(){
+  ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = '#0f5c0f'; ctx.font = '14px monospace';
+  for(let i=0;i<ypos.length;i++){
+    const text = String.fromCharCode(33 + Math.random()*94);
+    ctx.fillText(text, i*16, ypos[i]*16);
+    if(ypos[i]*16 > h && Math.random() > 0.975) ypos[i]=0;
+    ypos[i]++;
+  }
+}
+let matrixInterval = setInterval(matrixFrame, 50);
+addEventListener('resize', ()=>{ w=canvas.width=innerWidth; h=canvas.height=innerHeight; });
+/* FAKE CONSOLE LOGS AND PROGRESS */
+const consoleEl = document.getElementById('console');
+const bar = document.getElementById('bar');
+const sidEl = document.getElementById('sid');
+const intrusionsEl = document.getElementById('intrusions');
+const connEl = document.getElementById('connections');
+const levelEl = document.getElementById('level');
+function appendLine(txt, cls){ const d = document.createElement('div'); d.className='line'; d.textContent = txt; consoleEl.appendChild(d); consoleEl.scrollTop = consoleEl.scrollHeight; }
+function randId(){ return Math.random().toString(36).slice(2,10).toUpperCase(); }
+sidEl.textContent = randId();
+let progress = 4; let intrusions = 0; let conns = 0; let level = 1;
+const messages = [
+  "Scanning open ports...",
+  "Analyzing known threat signatures...",
+  "Identifying remote endpoints...",
+  "Attempting safe containment...",
+  "Collecting suspicious process dumps...",
+  "Mapping lateral movement...",
+  "Flagging anomalous traffic patterns...",
+  "Correlating with threat intelligence feeds..."
+];
+let msgIndex = 0;
+const fakeTimer = setInterval(()=> {
+  const m = messages[msgIndex % messages.length];
+  appendLine(`[${new Date().toLocaleTimeString()}] ${m}`);
+  msgIndex++;
+  if(Math.random() > 0.6){ intrusions += Math.floor(Math.random()*2); intrusionsEl.textContent = intrusions; }
+  if(Math.random() > 0.4){ conns += Math.floor(Math.random()*3); connEl.textContent = conns; }
+  progress = Math.min(100, progress + Math.floor(Math.random()*8) + 3);
+  bar.style.width = progress + '%';
+  if(progress < 40) { level = "LOW"; levelEl.textContent = level; }
+  else if(progress < 75) { level = "MED"; levelEl.textContent = "MEDIUM"; }
+  else { levelEl.textContent = "HIGH"; levelEl.style.color = "#ff6b6b"; }
+  if(progress >= 100){ clearInterval(fakeTimer); setTimeout(()=> showOverlay(), 750); }
+}, 850);
+document.getElementById('btnStop').addEventListener('click', ()=> {
+  clearInterval(fakeTimer);
+  bar.style.width = '0%';
+  appendLine(`[${new Date().toLocaleTimeString()}] Scan stopped by user.`);
+  appendLine("Status: Nothing changed — This was a demo.");
+});
+document.getElementById('btnReveal').addEventListener('click', ()=> {
+  clearInterval(fakeTimer);
+  showOverlay();
+});
+const overlay = document.getElementById('overlay');
+function showOverlay(){ overlay.classList.add('show'); overlay.setAttribute('aria-hidden','false'); }
+function closeOverlay(){ overlay.classList.remove('show'); overlay.setAttribute('aria-hidden','true'); }
+function shareReveal(){ window.open('https://media.giphy.com/media/ASd0Ukj0y3qMM/giphy.gif','_blank','noopener'); }
+appendLine("NOTE: This is a harmless animation for fun. No real system access attempted.");
+</script>
+</body>
+</html>
